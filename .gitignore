@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-*/
 venv/
 .env
 data/*.db
@@ -12,4 +13,5 @@ data/*.db-shm
 .hypothesis/
 data/models/
 data/sample/
+data/sample-smoke/
 data/eval/

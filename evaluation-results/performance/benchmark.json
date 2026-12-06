@@ -1,0 +1,115 @@
+{
+  "benchmark": "synthetic pipeline throughput and worker contention",
+  "measured_at_utc": "2026-12-06T06:31:29.915136+00:00",
+  "project_base_commit_sha": "539306f684c7b96717ccd4801ed0d9cc51afd49a",
+  "benchmark_script_sha256": "e6c0a867200f5df7ad732e1c296f738f180da92065b638fba65c59fe2e991055",
+  "python": "3.12.7",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "dataset": "fresh deterministic synthetic data; challenge_set() is never imported or read",
+  "seed": 48271,
+  "conversations_per_case": 200,
+  "latency_definition": "Per-evaluation worker latency; excludes ingest and queue wait.",
+  "memory_definition": "Python allocation peak; excludes native allocations and OS page cache.",
+  "cases": [
+    {
+      "batch_size": 1,
+      "workers": 1,
+      "input_conversations": 200,
+      "dataset_records_labels_sha256": "343457c2b33e318ad752082e447f1cc0c6485a2dc85fcff51296f7112ec7a2f1",
+      "ingested": 200,
+      "ingest_seconds": 0.247,
+      "processing_seconds": 15.946,
+      "processing_throughput_per_second": 12.543,
+      "completed": 200,
+      "failed_or_lost": 0,
+      "evaluation_latency_ms": {
+        "p50": 59.535,
+        "p95": 89.704,
+        "p99": 125.192
+      },
+      "python_tracemalloc_peak_mib": 1.045,
+      "errors": []
+    },
+    {
+      "batch_size": 25,
+      "workers": 1,
+      "input_conversations": 200,
+      "dataset_records_labels_sha256": "343457c2b33e318ad752082e447f1cc0c6485a2dc85fcff51296f7112ec7a2f1",
+      "ingested": 200,
+      "ingest_seconds": 0.252,
+      "processing_seconds": 13.956,
+      "processing_throughput_per_second": 14.331,
+      "completed": 200,
+      "failed_or_lost": 0,
+      "evaluation_latency_ms": {
+        "p50": 56.174,
+        "p95": 74.896,
+        "p99": 116.72
+      },
+      "python_tracemalloc_peak_mib": 0.975,
+      "errors": []
+    },
+    {
+      "batch_size": 100,
+      "workers": 1,
+      "input_conversations": 200,
+      "dataset_records_labels_sha256": "343457c2b33e318ad752082e447f1cc0c6485a2dc85fcff51296f7112ec7a2f1",
+      "ingested": 200,
+      "ingest_seconds": 0.258,
+      "processing_seconds": 14.211,
+      "processing_throughput_per_second": 14.073,
+      "completed": 200,
+      "failed_or_lost": 0,
+      "evaluation_latency_ms": {
+        "p50": 55.498,
+        "p95": 77.59,
+        "p99": 142.313
+      },
+      "python_tracemalloc_peak_mib": 1.521,
+      "errors": []
+    },
+    {
+      "batch_size": 100,
+      "workers": 2,
+      "input_conversations": 200,
+      "dataset_records_labels_sha256": "343457c2b33e318ad752082e447f1cc0c6485a2dc85fcff51296f7112ec7a2f1",
+      "ingested": 200,
+      "ingest_seconds": 0.229,
+      "processing_seconds": 14.292,
+      "processing_throughput_per_second": 13.994,
+      "completed": 200,
+      "failed_or_lost": 0,
+      "evaluation_latency_ms": {
+        "p50": 112.193,
+        "p95": 162.388,
+        "p99": 240.105
+      },
+      "python_tracemalloc_peak_mib": 1.479,
+      "errors": []
+    },
+    {
+      "batch_size": 100,
+      "workers": 4,
+      "input_conversations": 200,
+      "dataset_records_labels_sha256": "343457c2b33e318ad752082e447f1cc0c6485a2dc85fcff51296f7112ec7a2f1",
+      "ingested": 200,
+      "ingest_seconds": 0.222,
+      "processing_seconds": 16.596,
+      "processing_throughput_per_second": 12.051,
+      "completed": 200,
+      "failed_or_lost": 0,
+      "evaluation_latency_ms": {
+        "p50": 127.181,
+        "p95": 202.833,
+        "p99": 250.104
+      },
+      "python_tracemalloc_peak_mib": 1.555,
+      "errors": []
+    }
+  ],
+  "limitations": [
+    "Single-machine benchmark; results are not a production capacity guarantee.",
+    "SQLite serializes writers; workers may contend on claim and persist transactions.",
+    "The benchmark reports processing throughput separately from ingest time."
+  ]
+}

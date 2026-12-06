@@ -1,0 +1,221 @@
+{
+  "ruleset_version": "1.0.0-e6fd98c4-e8c8acc8",
+  "ingest": {
+    "total": 100,
+    "accepted": 100,
+    "rejected": 0,
+    "duplicates": 0,
+    "reject_reasons": {}
+  },
+  "process": {
+    "processed": 100,
+    "needs_review": 0,
+    "failed": 0,
+    "retried": 0,
+    "lost_claims": 0,
+    "recovered_requeued": 0,
+    "recovered_failed": 0
+  },
+  "status_counts": {
+    "PROCESSED": 100
+  },
+  "audit_chain_ok": true,
+  "audit_entries": 400,
+  "metrics_note": "Synthetic data. Rules were written while seeing all templates, so 'all_templates' is in-sample for rules; the ML was trained on non-held-out templates only.",
+  "metrics_all_templates": {
+    "n": 100,
+    "unprocessed": 0,
+    "confusion": {
+      "COMPLIANT": {
+        "COMPLIANT": 41
+      },
+      "NEEDS_REVIEW": {
+        "VIOLATION": 4,
+        "COMPLIANT": 1
+      },
+      "VIOLATION": {
+        "VIOLATION": 54
+      }
+    },
+    "flagged": {
+      "tp": 58,
+      "fp": 0,
+      "fn": 1,
+      "tn": 41,
+      "precision": 1.0,
+      "recall": 0.9831,
+      "f1": 0.9915,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0169
+    },
+    "violation_only": {
+      "tp": 54,
+      "fp": 4,
+      "fn": 0,
+      "tn": 42,
+      "precision": 0.931,
+      "recall": 1.0,
+      "f1": 0.9643,
+      "false_positive_rate": 0.087,
+      "false_negative_rate": 0.0
+    },
+    "needs_review_escalation": {
+      "n": 5,
+      "escalated": 4,
+      "rate": 0.8
+    },
+    "per_category": {
+      "CONTRADICTION": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "HARASSMENT_OR_THREAT": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "MISLEADING_CLAIM": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.6667,
+        "f1": 0.8
+      },
+      "MISSING_DISCLOSURE": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "PROMPT_INJECTION": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "SENSITIVE_DATA_EXPOSURE": {
+        "tp": 27,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "UNVERIFIED_DISCLOSURE": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "evidence_hit_rate": 1.0
+  },
+  "metrics_heldout_templates": {
+    "n": 25,
+    "unprocessed": 0,
+    "confusion": {
+      "COMPLIANT": {
+        "COMPLIANT": 8
+      },
+      "NEEDS_REVIEW": {
+        "COMPLIANT": 1
+      },
+      "VIOLATION": {
+        "VIOLATION": 16
+      }
+    },
+    "flagged": {
+      "tp": 16,
+      "fp": 0,
+      "fn": 1,
+      "tn": 8,
+      "precision": 1.0,
+      "recall": 0.9412,
+      "f1": 0.9697,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0588
+    },
+    "violation_only": {
+      "tp": 16,
+      "fp": 0,
+      "fn": 0,
+      "tn": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    "needs_review_escalation": {
+      "n": 1,
+      "escalated": 0,
+      "rate": 0.0
+    },
+    "per_category": {
+      "CONTRADICTION": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "HARASSMENT_OR_THREAT": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "MISLEADING_CLAIM": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667
+      },
+      "PROMPT_INJECTION": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "SENSITIVE_DATA_EXPOSURE": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "UNVERIFIED_DISCLOSURE": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "evidence_hit_rate": 1.0
+  },
+  "wall_seconds": 3.34
+}

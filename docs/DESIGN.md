@@ -148,8 +148,7 @@ labelled violations flagged as VIOLATION. The 71 "ambiguous" conversations (labe
 escalated (0/71). **Caveat: the rules were written while seeing every template, so these numbers are in-sample
 for the rules.** Only the ML is genuinely held-out.
 
-*Frozen challenge set v1* (55 new conversations, 33 violating / 22 benign, wording written after the rules and
-model were fixed; `dataset/challenge.py`):
+*Frozen challenge set v1* (55 conversations, 33 violating / 22 benign; `dataset/challenge.py`):
 
 | variant | violations flagged | benign flagged | precision | recall |
 |---|---|---|---|---|
@@ -158,10 +157,12 @@ model were fixed; `dataset/challenge.py`):
 | rules only (after guard fix) | 5/33 | 1/22 | 0.83 | 0.15 |
 | rules + ML (after guard fix) | 12/33 | 6/22 | 0.67 | 0.36 |
 
-The guard fix was prompted by two items in this set, so "after" is slightly optimistic; "before" is the honest
-generalisation measure. **On unseen wording the system misses about two thirds of violations (21/33 even with
-ML).** The ML layer roughly doubles flagged recall (+7 true flags for +4 false review flags), which is why it
-stays; it does not make the system generalise well. Closing that gap needs a stronger semantic model
+Two items in this set prompted the guard fix, so the final rules + ML result is not a blind evaluation and
+must not be presented as untouched holdout performance. The committed one-time run reported primary flagged
+precision 0.6667, recall 0.3636, F1 0.4706, FPR 0.2727 and FNR 0.6364 (12 TP, 6 FP, 16 TN, 21 FN).
+**The system missed 21 of 33 violations even when review decisions count as flags.** The ML layer roughly
+doubles flagged recall (+7 true flags for +4 false review flags) in the recorded before/after comparison;
+this does not establish generalization. Closing that gap needs a stronger semantic model
 (embeddings or an LLM judge behind `SemanticJudge`), validated the same way.
 
 *ML threshold.* At 0.5 the calibrated model is under-confident on unseen templates; template-grouped

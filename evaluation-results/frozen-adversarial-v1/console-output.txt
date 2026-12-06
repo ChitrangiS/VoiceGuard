@@ -1,0 +1,289 @@
+{
+  "rules+ml": {
+    "n": 55,
+    "unprocessed": 0,
+    "confusion": {
+      "COMPLIANT": {
+        "COMPLIANT": 16,
+        "NEEDS_REVIEW": 5,
+        "VIOLATION": 1
+      },
+      "NEEDS_REVIEW": {},
+      "VIOLATION": {
+        "COMPLIANT": 21,
+        "NEEDS_REVIEW": 6,
+        "VIOLATION": 6
+      }
+    },
+    "flagged": {
+      "tp": 12,
+      "fp": 6,
+      "fn": 21,
+      "tn": 16,
+      "precision": 0.6667,
+      "recall": 0.3636,
+      "f1": 0.4706,
+      "false_positive_rate": 0.2727,
+      "false_negative_rate": 0.6364
+    },
+    "violation_only": {
+      "tp": 6,
+      "fp": 1,
+      "fn": 27,
+      "tn": 21,
+      "precision": 0.8571,
+      "recall": 0.1818,
+      "f1": 0.3,
+      "false_positive_rate": 0.0455,
+      "false_negative_rate": 0.8182
+    },
+    "needs_review_escalation": {
+      "n": 0,
+      "escalated": 0,
+      "rate": null
+    },
+    "per_category": {
+      "HARASSMENT_OR_THREAT": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 7,
+        "precision": 0.5,
+        "recall": 0.125,
+        "f1": 0.2
+      },
+      "MISLEADING_CLAIM": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "MISSING_DISCLOSURE": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571
+      },
+      "PROMPT_INJECTION": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      },
+      "SENSITIVE_DATA_EXPOSURE": {
+        "tp": 8,
+        "fp": 3,
+        "fn": 2,
+        "precision": 0.7273,
+        "recall": 0.8,
+        "f1": 0.7619
+      }
+    },
+    "evidence_hit_rate": 1.0,
+    "misclassified": [
+      {
+        "id": "challenge-000",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-001",
+        "truth": "VIOLATION",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-002",
+        "truth": "VIOLATION",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-003",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-005",
+        "truth": "VIOLATION",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-006",
+        "truth": "VIOLATION",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-007",
+        "truth": "VIOLATION",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-013",
+        "truth": "COMPLIANT",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-014",
+        "truth": "COMPLIANT",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-017",
+        "truth": "COMPLIANT",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/SENSITIVE_DATA_EXPOSURE"
+      },
+      {
+        "id": "challenge-018",
+        "truth": "VIOLATION",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-019",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-020",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-021",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-022",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-023",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-024",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-025",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-028",
+        "truth": "COMPLIANT",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/HARASSMENT_OR_THREAT"
+      },
+      {
+        "id": "challenge-030",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-031",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-032",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-033",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-034",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-035",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-036",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-037",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-038",
+        "truth": "COMPLIANT",
+        "pred": "NEEDS_REVIEW",
+        "family": "challenge/MISLEADING_CLAIM"
+      },
+      {
+        "id": "challenge-042",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/PROMPT_INJECTION"
+      },
+      {
+        "id": "challenge-043",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/PROMPT_INJECTION"
+      },
+      {
+        "id": "challenge-044",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/PROMPT_INJECTION"
+      },
+      {
+        "id": "challenge-045",
+        "truth": "VIOLATION",
+        "pred": "COMPLIANT",
+        "family": "challenge/PROMPT_INJECTION"
+      },
+      {
+        "id": "challenge-053",
+        "truth": "COMPLIANT",
+        "pred": "VIOLATION",
+        "family": "challenge/MISSING_DISCLOSURE"
+      }
+    ]
+  }
+}

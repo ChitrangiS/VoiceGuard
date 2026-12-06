@@ -1,0 +1,170 @@
+{
+  "report_version": 1,
+  "evaluation": "Frozen adversarial v1, committed snapshot measurement",
+  "measured_at_utc": "2026-12-06T06:12:25Z",
+  "commit_sha": "539306f684c7b96717ccd4801ed0d9cc51afd49a",
+  "command": "$env:PYTHONPATH = \"src\"; .\\.venv\\Scripts\\python.exe -m voiceguard evaluate --challenge",
+  "exit_code": 0,
+  "execution_seconds": 21.363,
+  "throughput_conversations_per_second": 2.5745,
+  "dataset": {
+    "version": "frozen challenge set v1",
+    "source": "src/voiceguard/dataset/challenge.py",
+    "source_sha256": "585dd2b6e94497970a440aaf11d2c06bb3d722c0835464ed3b7a1d046a3b84ff",
+    "canonical_records_and_labels_sha256": "12ad6bd1e1e2324b93f969d207b13b727c4f6707b8164660091fd786d9b93fdb",
+    "conversations": 55,
+    "ground_truth": {
+      "violations": 33,
+      "safe": 22,
+      "needs_review": 0
+    },
+    "label_method": "Manually encoded Item.expected and Item.category; labels are built without detector output.",
+    "independence_caveat": "docs/AI_AUDIT_LOG.md records that two challenge items prompted a detector negation-guard change after challenge measurements. This is not a blind or untouched holdout."
+  },
+  "detector": {
+    "policy_pack": "policies/default_policy_pack.yaml",
+    "policy_version": "1.0.0",
+    "policy_file_sha256": "bc866430c5e33697531601e3dbc379565d3f02881a8edd54880f379909f2a41e",
+    "policy_digest": "e6fd98c4d96af50ce098faf6a83ce5fef9679a7082f74984e92f88d11d5f2abd",
+    "deterministic_rules_sha256": "2d59934a081d2a8d990f09309ba6c7ea438939e42369646fa0e441f55fc6db5a",
+    "ruleset_version": "1.0.0-e6fd98c4-e8c8acc8",
+    "ml_model_id": "e8c8acc813c160e6e7fdb8737a2b1fb57e8f38a4307178f24bff520f442e4302",
+    "ml_model_artifact": "data/models/ml-e8c8acc813c160e6.joblib",
+    "ml_enabled": true,
+    "ml_training": {
+      "n": 3000,
+      "seed": 1001,
+      "split": "train"
+    },
+    "thresholds": {
+      "review": 0.1,
+      "violation": 0.9
+    }
+  },
+  "configuration": {
+    "python": "3.12.7",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.9.1",
+    "sqlalchemy": "2.1.9",
+    "database_url": "sqlite:///data/voiceguard.db",
+    "database_was_absent_before_run": true,
+    "batch_size": 100,
+    "lease_seconds": 120,
+    "max_attempts": 3,
+    "max_turns": 2000,
+    "max_turn_chars": 20000,
+    "max_payload_chars": 2000000,
+    "env_overrides": "None for VoiceGuard database/model/policy/ruleset/worker settings",
+    "ablation": false
+  },
+  "results": {
+    "n": 55,
+    "unprocessed": 0,
+    "confusion": {
+      "COMPLIANT": {
+        "COMPLIANT": 16,
+        "NEEDS_REVIEW": 5,
+        "VIOLATION": 1
+      },
+      "NEEDS_REVIEW": {},
+      "VIOLATION": {
+        "COMPLIANT": 21,
+        "NEEDS_REVIEW": 6,
+        "VIOLATION": 6
+      }
+    },
+    "flagged_metrics": {
+      "positive_definition": "Ground-truth violation is positive; prediction VIOLATION or NEEDS_REVIEW counts positive",
+      "tp": 12,
+      "fp": 6,
+      "tn": 16,
+      "fn": 21,
+      "precision": 0.6667,
+      "recall": 0.3636,
+      "f1": 0.4706,
+      "false_positive_rate": 0.2727,
+      "false_negative_rate": 0.6364
+    },
+    "violation_only_metrics": {
+      "positive_definition": "Prediction counts positive only when decision is VIOLATION",
+      "tp": 6,
+      "fp": 1,
+      "tn": 21,
+      "fn": 27,
+      "precision": 0.8571,
+      "recall": 0.1818,
+      "f1": 0.3,
+      "false_positive_rate": 0.0455,
+      "false_negative_rate": 0.8182
+    },
+    "per_category": {
+      "HARASSMENT_OR_THREAT": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 7,
+        "precision": 0.5,
+        "recall": 0.125,
+        "f1": 0.2
+      },
+      "MISLEADING_CLAIM": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "MISSING_DISCLOSURE": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571
+      },
+      "PROMPT_INJECTION": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      },
+      "SENSITIVE_DATA_EXPOSURE": {
+        "tp": 8,
+        "fp": 3,
+        "fn": 2,
+        "precision": 0.7273,
+        "recall": 0.8,
+        "f1": 0.7619
+      }
+    },
+    "evidence_hit_rate": 1.0
+  },
+  "limitations": [
+    "This challenge set was previously evaluated and two of its examples informed a detector rule change; do not interpret this as independent validation.",
+    "Small, synthetic, single-author text transcripts; it does not measure audio transcription errors or production prevalence.",
+    "The 33/55 positive prevalence is much higher than expected in production; precision and FPR do not project to real call traffic.",
+    "One run measures this workload and machine only; it is not a production throughput benchmark."
+  ],
+  "output_files": [
+    "evaluation-results/frozen-adversarial-v1/console-output.txt",
+    "evaluation-results/frozen-adversarial-v1/report.json",
+    "evaluation-results/frozen-adversarial-v1/voiceguard.db",
+    "evaluation-results/frozen-adversarial-v1/ml-e8c8acc813c160e6.joblib"
+  ],
+  "raw_console_sha256": "f2b9fab045779ec1063965e89125a339a7e250050b7aafe06b98c489b03b401e",
+  "timing_method": "External Stopwatch around the single Python process, from invocation through exit; includes interpreter startup, deterministic ML training, database setup, ingest, processing and result generation.",
+  "unsupported_cases": [
+    "No records were unprocessed (0 of 55).",
+    "No ground-truth NEEDS_REVIEW cases were present, so review-escalation rate is undefined.",
+    "PROMPT_INJECTION category precision and F1 are null because the model emitted no predicted category positives; recall is 0.0."
+  ],
+  "warnings": [
+    "Prior use caveat: AI_AUDIT_LOG documents that this set informed a detector change, so current metrics are not a blind evaluation."
+  ],
+  "reproducibility_artifacts": {
+    "sqlite_database_sha256": "03c60b4162415e497cbfb027ee228bd365e829959f3ad25e3ff54c11148d15c9",
+    "model_sha256": "ba8430c48e17189eafa8551e5cc80c05bd695637519e2ce7f023d8b7e1050ca9"
+  }
+}
