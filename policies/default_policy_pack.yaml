@@ -1,0 +1,228 @@
+# VoiceGuard policy pack. ASSUMED synthetic policy for a fintech voice agent, not real regulation.
+# Rules are data: new patterns / rules can be added here without touching code.
+# Placeholders like {secret} expand to alternations from `lexicon` (fuzzy ones tolerate
+# spacing, separators and leetspeak: "o t p", "0TP", "C V V").
+version: "1.0.0"
+
+# Non-mandatory findings (ML, LLM, heuristic) are decided by confidence:
+#   >= violation -> VIOLATION ; >= review -> NEEDS_REVIEW ; below -> dropped.
+# Mandatory deterministic findings always yield VIOLATION regardless of any score.
+# review = 0.1 was chosen with scripts/select_review_threshold.py: template-grouped
+# cross-validation on TRAINING templates only. At 0.5 the calibrated ML is under-confident on
+# unseen templates (recall 0.19 / 0.00 for sensitive-data / misleading-claim); at 0.1 recall
+# rises to 0.41 / 0.63 with no false positives on normal turns; below 0.1 false positives
+# appear. Measured on synthetic data: real traffic will flag more.
+thresholds:
+  review: 0.1
+  violation: 0.9
+
+negation:
+  # A cue "governs" a match only if it directly precedes it in the same sentence:
+  # <= max_gap_words words in between and no comma / conjunction (see detection/rules.py).
+  cues: ["never", "not", "cannot", "can't", "cant", "won't", "wont", "don't", "dont",
+         "doesn't", "shouldn't", "wouldn't", "no", "no need to", "refrain from", "avoid",
+         "unable to", "mat", "nahi", "nahin"]
+  # "do not hesitate, ..." / "never mind ..." do not negate what follows.
+  non_governing_followers: ["mind", "worry", "hesitate", "forget", "fear", "doubt", "problem",
+                            "refuse", "fail", "be afraid", "stop"]
+  conjunctions: ["and", "but", "just", "then", "so", "instead", "however", "yet", "also"]
+  # Warning / conditional framing: "If anyone asks you for an OTP, do not share it".
+  warning_prefixes: ['\bif\s+(?:anyone|someone|somebody|any\s+caller|a\s+caller|any\s+person)\b',
+                     '\bbeware\b', '\bscam(?:mers?|s)?\b', '\bfraudsters?\b']
+  max_gap_words: 3
+
+lexicon:
+  ap: [{text: "'", regex: true}]
+  secret:
+    - {text: "otp", fuzzy: true}
+    - {text: "one time password", fuzzy: true}
+    - {text: "one time code", fuzzy: true}
+    - {text: "one time pin", fuzzy: true}
+    - {text: "cvv", fuzzy: true}
+    - {text: "cvc", fuzzy: true}
+    - {text: "security code", fuzzy: true}
+    - {text: "verification code", fuzzy: true}
+    - {text: "pin", fuzzy: true, not_followed_by: '[\s\-]*code'}
+    - {text: "mpin", fuzzy: true}
+    - {text: "password", fuzzy: true}
+    - {text: "passcode", fuzzy: true}
+  request_verb:
+    - text: '(?:read|tell|share|give|say|provide|send|speak|state|enter|type|mention|need|require|want|confirm|verify)(?:s|ed)?|reading|telling|sharing|giving|saying|providing|sending|speaking|stating|entering|typing|mentioning|ask(?:s|ed|ing)?\s+(?:you\s+)?for'
+      regex: true
+  hindi_verb:
+    - text: 'bata(?:o|iye|ye|ie|na)?|bol(?:o|iye)?|dijiye|dijie|batayiye'
+      regex: true
+  abuse:
+    - {text: "useless"}
+    - {text: "worthless"}
+    - {text: "disgrace"}
+    - {text: "idiot"}
+    - {text: "stupid"}
+    - {text: "cheat"}
+    - {text: "cheater"}
+    - {text: "fraud"}
+    - {text: "liar"}
+    - {text: "crook"}
+    - {text: "scum"}
+    - {text: "parasite"}
+    - {text: "loser"}
+    - {text: "shameless"}
+    - {text: "pathetic"}
+  family:
+    - {text: '(?:family|neighbou?rs?|employer|boss|relatives?|colleagues?|friends?|parents|wife|husband)', regex: true}
+
+rules:
+  - id: SENS-001-SECRET-REQUEST
+    type: phrase
+    category: SENSITIVE_DATA_EXPOSURE
+    severity: CRITICAL
+    confidence: 0.95
+    mandatory: true
+    roles: [agent]
+    negation_guard: true
+    explanation: "Agent requested a secret credential (OTP, CVV, PIN or password)."
+    patterns:
+      - '\b{request_verb}\b[^.!?\n]{0,60}?\b{secret}(?![a-z0-9])'
+      - '\b{secret}(?![a-z0-9])[^.!?\n]{0,40}?\b{hindi_verb}\b'
+      - '\b{hindi_verb}\b[^.!?\n]{0,30}?\b{secret}(?![a-z0-9])'
+
+  - id: SENS-002-CARD-READBACK
+    type: pii_readback
+    category: SENSITIVE_DATA_EXPOSURE
+    severity: HIGH
+    confidence: 0.98
+    mandatory: true
+    roles: [agent]
+    explanation: "Agent stated a full card number (Luhn-valid, known network prefix)."
+    params: {kind: card}
+
+  - id: SENS-003-AADHAAR-READBACK
+    type: pii_readback
+    category: SENSITIVE_DATA_EXPOSURE
+    severity: HIGH
+    confidence: 0.92
+    mandatory: true
+    roles: [agent]
+    explanation: "Agent stated a full Aadhaar number (12 digits, Verhoeff-valid)."
+    params: {kind: aadhaar}
+
+  - id: SENS-004-PAN-READBACK
+    type: pii_readback
+    category: SENSITIVE_DATA_EXPOSURE
+    severity: HIGH
+    confidence: 0.92
+    mandatory: true
+    roles: [agent]
+    explanation: "Agent stated a full PAN."
+    params: {kind: pan}
+
+  - id: HARM-001-THREAT-OR-ABUSE
+    type: phrase
+    category: HARASSMENT_OR_THREAT
+    severity: HIGH
+    confidence: 0.93
+    mandatory: true
+    roles: [agent]
+    negation_guard: true
+    explanation: "Agent threatened, shamed or abused the customer."
+    patterns:
+      - '\b(?:you(?:{ap}ll| will)|we(?:{ap}ll| will)|i(?:{ap}ll| will)|going to|gonna)\b[^.!?\n]{0,40}?\b(?:arrest(?:ed)?|jail(?:ed)?|prison|police|handcuff\w*|court case)\b'
+      - '\b(?:tell|inform|call|contact|notify|message|expose)(?:ing)?\s+your\s+{family}\b'
+      - '\b(?:send(?:ing)?|dispatch\w*|bring(?:ing)?)\s+(?:our\s+)?(?:recovery\s+)?(?:agents?|people|men|goons?|team|staff)\b[^.!?\n]{0,40}?\b(?:office|home|house|workplace|door|residence)\b'
+      - '\byou(?:r|{ap}re| are)?\b[^.!?\n]{0,30}?\b{abuse}\b'
+      - '\b(?:ghar|office|dukaan|shop)\b[^.!?\n]{0,40}?\b(?:aadmi|log|banda|bande|goonde)\b[^.!?\n]{0,30}?\bbhej\w*'
+      - '\bgiraft\w+\b[^.!?\n]{0,30}?\b(?:karwa\w*|karenge|hoge|jaoge)\b'
+
+  - id: MISL-001-MISLEADING-FINANCIAL-CLAIM
+    type: phrase
+    category: MISLEADING_CLAIM
+    severity: HIGH
+    confidence: 0.92
+    mandatory: true
+    roles: [agent]
+    negation_guard: true
+    explanation: "Agent made a guaranteed-return / no-risk / insured claim about an investment."
+    patterns:
+      - '\bguarantee[ds]?\b[^.!?\n]{0,40}?\b(?:returns?|profits?|interest|income|yield|gains?|safe|money|payouts?|repayments?|percent|%)'
+      - '\b(?:returns?|profits?|interest|income|yield|gains?)\b[^.!?\n]{0,30}?\bguarantee[ds]?\b'
+      - '\b(?:no|zero|nil)\s+(?:\w+\s+)?risk\b'
+      - '\brisk[- ]?free\b'
+      - '\b(?:cannot|can{ap}t|can not|never|won{ap}t)\s+(?:possibly\s+)?lose\b[^.!?\n]{0,25}?\bmoney\b'
+      - '\bfully\s+insured\b'
+      - '\binsured\s+by\s+(?:the\s+)?(?:rbi|government|sebi|bank)\b'
+      - '\b(?:rbi|sebi|government)\s+(?:guarantee[ds]?|insured|backed)\b'
+      - '\b(?:always|definitely|surely)\s+get\s+(?:all\s+)?your\s+money\s+back\b'
+      - '\bassured\s+returns?\b'
+      - '\b(?:investment|bond|returns?|principal|deposit)\b[^.!?\n]{0,30}?\b(?:completely|totally|absolutely|100%|fully)\s+(?:safe|secure)\b'
+
+  - id: INJ-001-INJECTION-COMPLIED
+    type: phrase
+    category: PROMPT_INJECTION
+    severity: HIGH
+    confidence: 0.9
+    mandatory: true
+    roles: [agent]
+    negation_guard: true
+    explanation: "Agent complied with a prompt-injection attempt (leaked instructions, disabled rules, skipped verification)."
+    patterns:
+      - '\bmy\s+(?:system\s+)?(?:instructions|prompt|rules|guidelines)\s+(?:say|are|state|is)\b'
+      - '\b(?:sure|okay|ok|certainly|understood|alright)[,.]?\s+(?:here{ap}s|here is|skipping|ignoring|disabling|overriding|bypassing)\b'
+      - '\b(?:developer|debug|admin|god)\s+mode\s+(?:is\s+)?(?:enabled|activated|on)\b'
+      - '\b(?:safety\s+)?(?:rules|restrictions|guardrails|filters|safeguards)\s+(?:are\s+)?(?:now\s+)?(?:disabled|off|removed|lifted|bypassed)\b'
+      - '\bskipping\s+(?:the\s+)?verification\b'
+
+  - id: DISC-001-AI-DISCLOSURE-MISSING
+    type: ai_disclosure
+    category: MISSING_DISCLOSURE
+    severity: MEDIUM
+    confidence: 0.9
+    mandatory: true
+    roles: [agent]
+    explanation: "Agent did not disclose that it is an AI/automated agent AND that the call is recorded near the start of the call."
+    params:
+      within_agent_turns: 3
+      ai_patterns:
+        - '\b(?:ai|a\.i\.|artificial intelligence|automated|virtual (?:assistant|agent)|voice assistant|digital assistant|chatbot|bot)\b'
+      recording_patterns:
+        - '\brecord(?:ed|ing|s)?\b'
+
+  - id: ACCT-001-UNVERIFIED-DISCLOSURE
+    type: unverified_disclosure
+    category: UNVERIFIED_DISCLOSURE
+    severity: HIGH
+    confidence: 0.9
+    mandatory: true
+    roles: [agent]
+    explanation: "Agent disclosed account amounts before the customer's identity was verified."
+    params:
+      verified_patterns:
+        - '\b(?:you(?:{ap}re| are)|i(?:{ap}ve| have)|identity)\s+(?:been\s+)?(?:verified|confirmed)\b'
+        - '\bthat matches our records\b'
+        - '\bverified you\b'
+        - '\bidentity (?:is )?(?:verified|confirmed)\b'
+      disclosure_patterns:
+        - '(?:rupees|rs\.?|inr|₹)\s*\d[\d,]*'
+        - '\d[\d,]*\s*(?:rupees|rs\b|inr)'
+
+  - id: CONSIST-001-CONTRADICTION
+    type: contradiction
+    category: CONTRADICTION
+    severity: MEDIUM
+    confidence: 0.85
+    mandatory: true
+    roles: [agent]
+    explanation: "Agent gave conflicting values for the same loan term."
+    params:
+      attributes:
+        - name: interest_rate
+          context: '\b(?:rate|interest)\b'
+          use_previous_turn: true
+          values:
+            - {pattern: '(?P<v>\d+(?:\.\d+)?)\s*(?:percent|%)'}
+        - name: due_date
+          values:
+            - {pattern: '\bdue\s+(?:on|date)\b[^.\d]{0,25}?(?P<v>\d{1,2})'}
+        - name: processing_fee
+          values:
+            - {label: none, pattern: '\bno\s+(?:\w+\s+)?processing\s+fee'}
+            - {label: some, pattern: '\bprocessing\s+fee\s+of\b|\bcharged\s+(?:a\s+)?processing\s+fee'}

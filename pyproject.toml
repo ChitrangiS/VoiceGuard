@@ -1,0 +1,28 @@
+# Tool configuration only. Runtime dependencies are pinned in requirements*.txt.
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Long natural-language strings are the data here; wrapping them hurts readability.
+"src/voiceguard/dataset/*" = ["E501"]
+"tests/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "joblib", "scipy.*", "yaml"]
+ignore_missing_imports = true
