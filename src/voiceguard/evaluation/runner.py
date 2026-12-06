@@ -12,11 +12,14 @@ from voiceguard.dataset.generator import HELDOUT_TEMPLATES, Split, write_dataset
 from voiceguard.detection.engine import LayeredEvaluator
 from voiceguard.detection.ml import MLClassifierScorer, get_or_train_model
 from voiceguard.detection.pack import load_pack
+from voiceguard.domain.hashing import content_hash
+from voiceguard.errors import InvariantViolationError
 from voiceguard.evaluation.metrics import PredRow, Report, TruthRow, compute_report
 from voiceguard.ingestion.files import iter_records
+from voiceguard.ingestion.parser import IngestAccepted, ingest_record
 from voiceguard.pipeline.submit import SubmitSummary, submit_records
 from voiceguard.pipeline.worker import ProcessSummary, process_pending
-from voiceguard.storage.queries import load_predictions
+from voiceguard.storage.queries import SubmissionPrediction, load_predictions
 
 
 def build_evaluator(settings: Settings, *, use_ml: bool = True) -> LayeredEvaluator:
@@ -62,6 +65,47 @@ def heldout_only(truth: dict[str, TruthRow]) -> dict[str, TruthRow]:
     return subset(truth, lambda t: t.template in HELDOUT_TEMPLATES)
 
 
+def _predictions_for_truth(
+    rows: list[SubmissionPrediction],
+    truth: dict[str, TruthRow],
+    expected_content_hashes: dict[str, str],
+) -> dict[str, PredRow]:
+    """Select only the exact dataset content; never collapse different submissions."""
+    selected: dict[str, PredRow] = {}
+    for row in rows:
+        if (
+            row.conversation_id not in truth
+            or expected_content_hashes.get(row.conversation_id) != row.content_hash
+        ):
+            continue
+        if row.conversation_id in selected:
+            raise InvariantViolationError(
+                "multiple submissions share evaluation conversation ID "
+                f"{row.conversation_id!r}; metrics require an explicit content selection"
+            )
+        selected[row.conversation_id] = row.prediction
+    return selected
+
+
+def _expected_content_hashes(records: Path, settings: Settings) -> dict[str, str]:
+    """Derive exact identities for the generated records used by this evaluation run."""
+    hashes: dict[str, str] = {}
+    for raw in iter_records(records):
+        result = ingest_record(raw, settings)
+        if not isinstance(result, IngestAccepted):
+            continue
+        digest = content_hash(result.conversation)
+        conversation_id = result.conversation.conversation_id
+        previous = hashes.get(conversation_id)
+        if previous is not None and previous != digest:
+            raise InvariantViolationError(
+                "evaluation input reuses conversation ID with different content: "
+                f"{conversation_id!r}"
+            )
+        hashes[conversation_id] = digest
+    return hashes
+
+
 def run_labeled_evaluation(
     engine: Engine,
     settings: Settings,
@@ -76,11 +120,13 @@ def run_labeled_evaluation(
     # different rules/models never collide.
     run_settings = settings.model_copy(update={"ruleset_version": evaluator.ruleset_version})
     records, labels = write_dataset(out_dir, n, seed, split=split)
+    expected_hashes = _expected_content_hashes(records, run_settings)
     ingest = submit_records(engine, iter_records(records), run_settings)
     process = process_pending(engine, evaluator, run_settings)
     truth = load_truth(labels)
     with engine.connect() as conn:
-        preds = load_predictions(conn, evaluator.ruleset_version)
+        rows = load_predictions(conn, evaluator.ruleset_version)
+    preds = _predictions_for_truth(rows, truth, expected_hashes)
     return LabeledRun(ingest, process, truth, preds, compute_report(truth, preds))
 
 
@@ -100,10 +146,18 @@ def run_challenge(engine: Engine, settings: Settings, evaluator: LayeredEvaluato
 
     items = challenge_set()
     run_settings = settings.model_copy(update={"ruleset_version": evaluator.ruleset_version})
+    expected_hashes: dict[str, str] = {}
+    for raw, truth_row in items:
+        result = ingest_record(raw, run_settings)
+        if not isinstance(result, IngestAccepted):
+            raise InvariantViolationError(
+                f"frozen challenge input {truth_row.conversation_id!r} is no longer accepted"
+            )
+        expected_hashes[truth_row.conversation_id] = content_hash(result.conversation)
     ingest = submit_records(engine, [raw for raw, _ in items], run_settings)
     process = process_pending(engine, evaluator, run_settings)
     truth = {t.conversation_id: t for _, t in items}
     with engine.connect() as conn:
-        preds = load_predictions(conn, evaluator.ruleset_version)
-    preds = {k: v for k, v in preds.items() if k in truth}
+        rows = load_predictions(conn, evaluator.ruleset_version)
+    preds = _predictions_for_truth(rows, truth, expected_hashes)
     return LabeledRun(ingest, process, truth, preds, compute_report(truth, preds))

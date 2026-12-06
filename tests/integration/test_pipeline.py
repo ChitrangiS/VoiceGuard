@@ -232,7 +232,7 @@ def _expire_lease(engine: Engine, sid: int) -> None:
         conn.execute(
             update(submissions)
             .where(submissions.c.id == sid)
-            .values(lease_expires_at="2000-01-01T00:00:00+00:00")
+            .values(lease_expires_at="2000-01-01T00:00:00.000000+00:00")
         )
 
 

@@ -24,6 +24,7 @@ from voiceguard.pipeline.submit import submit_records
 from voiceguard.pipeline.worker import process_pending
 from voiceguard.storage.audit import verify_chain
 from voiceguard.storage.db import create_db_engine, get_schema_version, init_db
+from voiceguard.storage.integrity import verify_integrity
 
 
 def _cmd_init_db(_args: argparse.Namespace) -> int:
@@ -38,7 +39,8 @@ def _cmd_check(_args: argparse.Namespace) -> int:
     engine = create_db_engine(settings)
     init_db(engine)
     with engine.connect() as conn:
-        chain = verify_chain(conn)
+        integrity = verify_integrity(conn)
+    chain = integrity.audit_chain
     report = {
         "voiceguard_version": __version__,
         "ruleset_version": settings.ruleset_version,
@@ -46,9 +48,11 @@ def _cmd_check(_args: argparse.Namespace) -> int:
         "database_url": settings.database_url,
         "audit_chain_ok": chain.ok,
         "audit_entries": chain.entries_checked,
+        "integrity_ok": integrity.ok,
+        "integrity_issues": [issue.__dict__ for issue in integrity.issues],
     }
     print(json.dumps(report, indent=2))
-    return 0 if chain.ok else 1
+    return 0 if integrity.ok else 1
 
 
 def _cmd_verify_audit(_args: argparse.Namespace) -> int:

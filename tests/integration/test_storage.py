@@ -1,14 +1,24 @@
+import sqlite3
+
 import pytest
-from sqlalchemy import Engine, func, insert, select, text, update
+from sqlalchemy import Engine, event, func, insert, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from tests.helpers import enqueue, make_conversation
 
+from voiceguard.config import Settings
 from voiceguard.domain.enums import ALLOWED_TRANSITIONS, ProcessingStatus
 from voiceguard.errors import InvalidTransitionError, StaleStateError
 from voiceguard.storage.audit import verify_chain
-from voiceguard.storage.db import get_schema_version, init_db
+from voiceguard.storage.db import create_db_engine, get_schema_version, init_db
 from voiceguard.storage.repositories import get_status, transition_status
-from voiceguard.storage.schema import SCHEMA_VERSION, audit_log, evaluations, evidence, submissions
+from voiceguard.storage.schema import (
+    SCHEMA_VERSION,
+    audit_log,
+    evaluations,
+    evidence,
+    submissions,
+)
+from voiceguard.timeutil import utc_iso_in
 
 S = ProcessingStatus
 
@@ -21,6 +31,118 @@ def test_init_db_is_idempotent(engine: Engine) -> None:
     init_db(engine)
     init_db(engine)
     assert get_schema_version(engine) == SCHEMA_VERSION
+
+
+def test_v1_schema_migrates_lease_enforcement_without_recreating_data(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    legacy_engine, sid = _make_v1_database(f"sqlite:///{tmp_path / 'legacy.db'}")
+    try:
+        init_db(legacy_engine)
+        assert get_schema_version(legacy_engine) == SCHEMA_VERSION
+        with legacy_engine.connect() as conn:
+            assert conn.execute(select(submissions.c.id)).scalar_one() == sid
+        with pytest.raises(IntegrityError), legacy_engine.begin() as conn:
+            conn.execute(
+                update(submissions).where(submissions.c.id == sid).values(status="PROCESSING")
+            )
+        init_db(legacy_engine)  # repeated migration is idempotent
+        assert get_schema_version(legacy_engine) == SCHEMA_VERSION
+    finally:
+        legacy_engine.dispose()
+
+
+def _make_v1_database(database_url: str | None):
+    assert database_url is not None
+    path = database_url.removeprefix("sqlite:///")
+    with sqlite3.connect(path) as raw:
+        raw.executescript(
+            """
+            CREATE TABLE schema_meta (key VARCHAR PRIMARY KEY, value VARCHAR NOT NULL);
+            INSERT INTO schema_meta VALUES ('schema_version', '1');
+            CREATE TABLE submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                idempotency_key VARCHAR NOT NULL UNIQUE,
+                external_conversation_id VARCHAR,
+                content_hash VARCHAR NOT NULL,
+                ruleset_version VARCHAR NOT NULL,
+                raw_payload TEXT NOT NULL,
+                status VARCHAR NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                duplicate_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                lease_expires_at VARCHAR,
+                created_at VARCHAR NOT NULL,
+                updated_at VARCHAR NOT NULL,
+                CHECK (status IN ('PENDING','PROCESSING','PROCESSED','NEEDS_REVIEW','REJECTED','FAILED')),
+                CHECK (attempts >= 0)
+            );
+            INSERT INTO submissions (
+                idempotency_key, external_conversation_id, content_hash, ruleset_version,
+                raw_payload, status, created_at, updated_at
+            ) VALUES ('legacy-key', 'legacy-id', 'digest', '0.1.0',
+                '{"conversation_id":"legacy-id","turns":[{"index":0,"role":"agent","text":"hi"}]}',
+                'PENDING', '2026-01-01T00:00:00.000000+00:00',
+                '2026-01-01T00:00:00.000000+00:00');
+            """
+        )
+    legacy_settings = Settings(database_url=database_url)
+    legacy_engine = create_db_engine(legacy_settings)
+    return legacy_engine, 1
+
+
+def test_failed_v1_migration_rolls_back_triggers_and_version(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    database_url = f"sqlite:///{tmp_path / 'legacy.db'}"
+    legacy_engine, sid = _make_v1_database(database_url)
+
+    def fail_on_second_trigger(conn, cursor, statement, parameters, context, executemany):  # type: ignore[no-untyped-def]
+        if "CREATE TRIGGER IF NOT EXISTS submissions_processing_lease_update" in statement:
+            raise RuntimeError("injected migration failure")
+
+    event.listen(legacy_engine, "before_cursor_execute", fail_on_second_trigger)
+    try:
+        with pytest.raises(RuntimeError, match="injected migration failure"):
+            init_db(legacy_engine)
+    finally:
+        event.remove(legacy_engine, "before_cursor_execute", fail_on_second_trigger)
+
+    assert get_schema_version(legacy_engine) == 1
+    with legacy_engine.connect() as conn:
+        assert conn.execute(select(submissions.c.id)).scalar_one() == sid
+        trigger_count = conn.execute(
+            text(
+                "SELECT count(*) FROM sqlite_master WHERE type='trigger' "
+                "AND name IN ('submissions_processing_lease_insert', "
+                "'submissions_processing_lease_update')"
+            )
+        ).scalar_one()
+        assert trigger_count == 0
+    try:
+        init_db(legacy_engine)
+        assert get_schema_version(legacy_engine) == SCHEMA_VERSION
+    finally:
+        legacy_engine.dispose()
+
+
+def test_database_rejects_processing_without_a_future_lease(engine: Engine) -> None:
+    with engine.begin() as conn:
+        sid = enqueue(conn, make_conversation()).submission_id
+    for lease in (
+        None,
+        "not-a-date",
+        "2000-01-01T00:00:00.000000+00:00",
+        "2999-01-01T00:00:00.000000+01:00",
+    ):
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(
+                update(submissions)
+                .where(submissions.c.id == sid)
+                .values(status="PROCESSING", lease_expires_at=lease)
+            )
+    with engine.begin() as conn:
+        conn.execute(
+            update(submissions)
+            .where(submissions.c.id == sid)
+            .values(status="PROCESSING", lease_expires_at=utc_iso_in(60))
+        )
 
 
 def test_enqueue_creates_pending_row_and_one_audit_entry(engine: Engine) -> None:
@@ -79,7 +201,9 @@ def test_cannot_enqueue_directly_into_processing(engine: Engine) -> None:
 def test_happy_path_transitions_are_audited_and_count_attempts(engine: Engine) -> None:
     with engine.begin() as conn:
         sid = enqueue(conn, make_conversation()).submission_id
-        transition_status(conn, sid, expected=S.PENDING, new=S.PROCESSING)
+        transition_status(
+            conn, sid, expected=S.PENDING, new=S.PROCESSING, lease_expires_at=utc_iso_in(60)
+        )
         transition_status(conn, sid, expected=S.PROCESSING, new=S.PROCESSED)
         assert get_status(conn, sid) == S.PROCESSED
         assert conn.execute(select(submissions.c.attempts)).scalar_one() == 1
@@ -105,10 +229,54 @@ def test_stale_expected_status_is_detected(engine: Engine) -> None:
             transition_status(conn, sid, expected=S.PROCESSING, new=S.PROCESSED)
 
 
+def test_entering_processing_requires_a_lease(engine: Engine) -> None:
+    with engine.begin() as conn:
+        sid = enqueue(conn, make_conversation()).submission_id
+        with pytest.raises(InvalidTransitionError, match="requires a future UTC lease"):
+            transition_status(conn, sid, expected=S.PENDING, new=S.PROCESSING)
+        assert get_status(conn, sid) == S.PENDING
+        assert _count(conn, audit_log) == 1
+
+
+def test_processing_requires_a_future_canonical_utc_lease(engine: Engine) -> None:
+    with engine.begin() as conn:
+        sid = enqueue(conn, make_conversation()).submission_id
+        for lease in ("not-a-date", "2000-01-01T00:00:00.000000+00:00"):
+            with pytest.raises(InvalidTransitionError):
+                transition_status(
+                    conn,
+                    sid,
+                    expected=S.PENDING,
+                    new=S.PROCESSING,
+                    lease_expires_at=lease,
+                )
+        transition_status(
+            conn, sid, expected=S.PENDING, new=S.PROCESSING, lease_expires_at=utc_iso_in(60)
+        )
+        assert get_status(conn, sid) == S.PROCESSING
+
+
+def test_processing_lease_must_be_utc_canonical_for_safe_expiry_ordering(
+    engine: Engine,
+) -> None:
+    with engine.begin() as conn:
+        sid = enqueue(conn, make_conversation()).submission_id
+        with pytest.raises(InvalidTransitionError, match="canonical UTC ISO-8601"):
+            transition_status(
+                conn,
+                sid,
+                expected=S.PENDING,
+                new=S.PROCESSING,
+                lease_expires_at="2999-01-01T00:00:00.000000+01:00",
+            )
+
+
 def test_failure_is_recorded_and_recoverable(engine: Engine) -> None:
     with engine.begin() as conn:
         sid = enqueue(conn, make_conversation()).submission_id
-        transition_status(conn, sid, expected=S.PENDING, new=S.PROCESSING)
+        transition_status(
+            conn, sid, expected=S.PENDING, new=S.PROCESSING, lease_expires_at=utc_iso_in(60)
+        )
         transition_status(conn, sid, expected=S.PROCESSING, new=S.FAILED, error="boom")
         assert conn.execute(select(submissions.c.last_error)).scalar_one() == "boom"
         transition_status(conn, sid, expected=S.FAILED, new=S.PENDING)  # recoverable
@@ -119,7 +287,9 @@ def test_state_change_and_audit_roll_back_together(engine: Engine) -> None:
     with engine.begin() as conn:
         sid = enqueue(conn, make_conversation()).submission_id
     with pytest.raises(RuntimeError), engine.begin() as conn:
-        transition_status(conn, sid, expected=S.PENDING, new=S.PROCESSING)
+        transition_status(
+            conn, sid, expected=S.PENDING, new=S.PROCESSING, lease_expires_at=utc_iso_in(60)
+        )
         raise RuntimeError("worker crashed before commit")
     with engine.connect() as conn:
         assert get_status(conn, sid) == S.PENDING

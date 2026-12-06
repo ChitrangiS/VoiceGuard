@@ -28,7 +28,7 @@ def client(settings: Settings) -> Iterator[TestClient]:
 
 def test_health_ok(client: TestClient) -> None:
     body = client.get("/health").json()
-    assert body["status"] == "ok" and body["db"] == "ok" and body["schema_version"] == 1
+    assert body["status"] == "ok" and body["db"] == "ok" and body["schema_version"] == 2
 
 
 def test_request_id_is_generated_and_echoed(client: TestClient) -> None:
@@ -62,7 +62,11 @@ def test_cli_check_and_verify_audit(
     try:
         assert main(["check"]) == 0
         report = json.loads(capsys.readouterr().out)
-        assert report["audit_chain_ok"] is True and report["schema_version"] == 1
+        assert (
+            report["audit_chain_ok"] is True
+            and report["integrity_ok"] is True
+            and report["schema_version"] == 2
+        )
         assert main(["verify-audit"]) == 0
     finally:
         get_settings.cache_clear()

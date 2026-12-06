@@ -8,6 +8,7 @@ from voiceguard.errors import StaleStateError
 from voiceguard.storage.audit import verify_chain
 from voiceguard.storage.repositories import transition_status
 from voiceguard.storage.schema import audit_log, submissions
+from voiceguard.timeutil import utc_iso_in
 
 S = ProcessingStatus
 
@@ -58,7 +59,13 @@ def test_only_one_worker_can_claim_a_submission(engine: Engine) -> None:
     def claim(_: int) -> str:
         try:
             with engine.begin() as conn:
-                transition_status(conn, sid, expected=S.PENDING, new=S.PROCESSING)
+                transition_status(
+                    conn,
+                    sid,
+                    expected=S.PENDING,
+                    new=S.PROCESSING,
+                    lease_expires_at=utc_iso_in(60),
+                )
             return "won"
         except StaleStateError:
             return "lost"

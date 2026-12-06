@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event, insert, select
+from sqlalchemy import Engine, create_engine, event, insert, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import make_url
 
@@ -41,17 +41,53 @@ def create_db_engine(settings: Settings) -> Engine:
 
 
 def init_db(engine: Engine) -> None:
-    """Create tables if missing; refuse to run against an incompatible schema."""
+    """Create tables, apply additive migrations, and reject incompatible schemas."""
     metadata.create_all(engine)
     with engine.begin() as conn:
-        conn.execute(
-            sqlite_insert(schema_meta)
-            .values(key="schema_version", value=str(SCHEMA_VERSION))
-            .on_conflict_do_nothing(index_elements=["key"])
+        found = conn.execute(
+            select(schema_meta.c.value).where(schema_meta.c.key == "schema_version")
+        ).scalar_one_or_none()
+        if found is None:
+            conn.execute(
+                sqlite_insert(schema_meta).values(key="schema_version", value=str(SCHEMA_VERSION))
+            )
+        elif int(found) not in (1, SCHEMA_VERSION):
+            raise ConfigurationError(f"database schema v{found} != expected v{SCHEMA_VERSION}")
+
+        # Triggers add enforcement to existing v1 tables without rebuilding user data.
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS submissions_processing_lease_insert "
+            "BEFORE INSERT ON submissions "
+            "WHEN NEW.status = 'PROCESSING' AND "
+            "(NEW.lease_expires_at IS NULL OR NEW.lease_expires_at NOT GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:"
+            "[0-9][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]+00:00' "
+            "OR julianday(NEW.lease_expires_at) IS NULL "
+            "OR julianday(NEW.lease_expires_at) <= julianday('now')) "
+            "BEGIN SELECT RAISE(ABORT, 'PROCESSING requires a future lease'); END"
         )
-    found = get_schema_version(engine)
-    if found != SCHEMA_VERSION:
-        raise ConfigurationError(f"database schema v{found} != expected v{SCHEMA_VERSION}")
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS submissions_processing_lease_update "
+            "BEFORE UPDATE OF status, lease_expires_at ON submissions "
+            "WHEN NEW.status = 'PROCESSING' AND "
+            "(NEW.lease_expires_at IS NULL OR NEW.lease_expires_at NOT GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:"
+            "[0-9][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]+00:00' "
+            "OR julianday(NEW.lease_expires_at) IS NULL "
+            "OR (OLD.status != 'PROCESSING' "
+            "AND julianday(NEW.lease_expires_at) <= julianday('now'))) "
+            "BEGIN SELECT RAISE(ABORT, 'PROCESSING requires a future lease'); END"
+        )
+        if found is not None and int(found) == 1:
+            conn.execute(
+                update(schema_meta)
+                .where(schema_meta.c.key == "schema_version")
+                .values(value=str(SCHEMA_VERSION))
+            )
+
+    found_version = get_schema_version(engine)
+    if found_version != SCHEMA_VERSION:
+        raise ConfigurationError(f"database schema v{found_version} != expected v{SCHEMA_VERSION}")
 
 
 def get_schema_version(engine: Engine) -> int:

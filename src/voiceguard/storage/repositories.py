@@ -5,6 +5,7 @@ state change and its audit entry always commit (or roll back) together.
 """
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import Connection, insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -103,6 +104,22 @@ def transition_status(
     """
     if new not in ALLOWED_TRANSITIONS[expected]:
         raise InvalidTransitionError(f"{expected.value} -> {new.value} is not allowed")
+
+    if new == ProcessingStatus.PROCESSING:
+        if lease_expires_at is None:
+            raise InvalidTransitionError(
+                "entering PROCESSING requires a future UTC lease expiration"
+            )
+        try:
+            parsed_lease = datetime.fromisoformat(lease_expires_at)
+        except ValueError as exc:
+            raise InvalidTransitionError("lease expiration must be canonical UTC ISO-8601") from exc
+        if parsed_lease.tzinfo is None or parsed_lease.utcoffset() != UTC.utcoffset(parsed_lease):
+            raise InvalidTransitionError("lease expiration must be canonical UTC ISO-8601")
+        if parsed_lease.isoformat(timespec="microseconds") != lease_expires_at:
+            raise InvalidTransitionError("lease expiration must be canonical UTC ISO-8601")
+        if parsed_lease <= datetime.now(UTC):
+            raise InvalidTransitionError("entering PROCESSING requires a future lease expiration")
 
     values: dict[str, object] = {
         "status": new.value,

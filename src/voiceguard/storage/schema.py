@@ -23,7 +23,7 @@ from sqlalchemy import (
 
 from voiceguard.domain.enums import Category, Decision, Layer, ProcessingStatus, Severity
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 metadata = MetaData()
 
@@ -67,6 +67,10 @@ submissions = Table(
     Column("updated_at", String, nullable=False),
     CheckConstraint(_in("status", _STATUSES), name="ck_submissions_status"),
     CheckConstraint("attempts >= 0", name="ck_submissions_attempts"),
+    CheckConstraint(
+        "status != 'PROCESSING' OR lease_expires_at IS NOT NULL",
+        name="ck_processing_requires_lease",
+    ),
     Index("ix_submissions_status", "status"),
     Index("ix_submissions_external_id", "external_conversation_id"),
 )
