@@ -287,6 +287,3 @@ Production deployment would require broader evaluation, independent test dataset
 - Add production monitoring and observability.
 - Improve performance under concurrent workloads.
 
-## License
-
-See [LICENSE](LICENSE) for licensing information.
